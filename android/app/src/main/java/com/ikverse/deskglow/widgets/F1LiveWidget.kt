@@ -52,6 +52,8 @@ object F1LiveWidget : WidgetType {
     /** What goes beside the map: "pit" (cars in the pits and out), "top3", "around" (the cars either side of the followed one) or "none". */
     val TRACK_SIDE = TextKey("trackSide", "pit")
     val START_LINE = FlagKey("startLine", true)
+    /** A short fading tail behind each moving car. */
+    val TRACK_TAILS = FlagKey("trackTails", true)
     val CORNERS = FlagKey("corners", false)
     /** The track drawn in the flag's colour while a flag is out. */
     val TRACK_FLAG = FlagKey("trackFlag", true)

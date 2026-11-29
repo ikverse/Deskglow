@@ -107,10 +107,12 @@ class PitWallRenderTest {
     private fun weekend(orientation: Orientation) {
         show(orientation, settings("weekend"), editing = true)
         save("pitwall-weekend-${orientation.name.lowercase()}")
-        assertTrue(shows("Singapore GP · Qualifying"))
-        assertTrue(shows("Result"))
-        assertTrue(shows("Final"))
-        assertTrue(shows("Race in "))
+        // The next session and the time to it, the last session's result and two facts about it.
+        assertTrue(shows("Race"))
+        assertTrue(shows("in 22 h"))
+        assertTrue(shows("Qualifying · result"))
+        assertTrue(shows("Pole"))
+        assertTrue(shows("VER 1:29.874"))
         assertFalse(shows("Race control"))
     }
 
@@ -257,5 +259,41 @@ class PitWallRenderTest {
         compose.mainClock.advanceTimeBy(2_000)
         save("pitwall-live-no-sector-marks")
         assertTrue(shows("Yellow flag"))
+    }
+
+    @Test
+    @Config(qualifiers = "w848dp-h412dp-land-xxhdpi")
+    fun `qualifying live shows the part and time left, and the line under the last car through`() {
+        compose.mainClock.autoAdvance = false
+        at(F1LiveSample.AT)
+        feeds.f1Live.value = F1LiveState.Live(F1LiveSample.qualifying.copy(status = "Started", clockRunning = false))
+        show(Orientation.Landscape, settings(), editing = false)
+        compose.mainClock.advanceTimeBy(1_000)
+        save("pitwall-live-qualifying-landscape")
+        assertTrue(shows("Q2 · 6:59"))
+        assertTrue(shows("Order"))
+        // The clock, top right, at the time the feeds say it is.
+        assertTrue(shows(com.ikverse.deskglow.widgets.timeText(F1LiveSample.AT, true)))
+    }
+
+    @Test
+    fun `the settings change what is shown`() {
+        compose.mainClock.autoAdvance = false
+        at(F1LiveSample.AT)
+        feeds.f1Live.value = F1LiveState.Live(F1LiveSample.race.copy(track = F1LiveSample.track))
+        show(
+            Orientation.Portrait,
+            settings().with(PitWallWidget.CLOCK, "off").with(PitWallWidget.CARS, "6").with(PitWallWidget.TYRES, "none")
+                .with(PitWallWidget.RC_FILTER, "flags").with(PitWallWidget.WEEKEND_BAR, false),
+            editing = false,
+        )
+        compose.mainClock.advanceTimeBy(1_000)
+        save("pitwall-live-settings")
+        assertFalse(shows(com.ikverse.deskglow.widgets.timeText(F1LiveSample.AT, true)))
+        // Six cars: the sixth is shown, the seventh is not.
+        assertTrue(shows("HAM"))
+        assertFalse(shows("ANT"))
+        // Only flags: a stopped car is not a flag.
+        assertFalse(shows("COL stopped on track"))
     }
 }

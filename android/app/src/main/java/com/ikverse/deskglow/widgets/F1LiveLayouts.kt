@@ -1229,7 +1229,7 @@ internal fun TrackMap(b: Board, track: F1Track, modifier: Modifier, text: Float)
                 val fraction = if (moving) motion.place(r.number, target, frame) else target
                 fun spot(f: Float) = fit.at(if (played != null) track.pointAtTime(f) else track.pointAt(f))
                 val big = highlighted(r)
-                val tail = if (moving) (1..TAIL_DOTS).map { spot(fraction - it * TAIL_STEP) } else emptyList()
+                val tail = if (moving && settings[F1LiveWidget.TRACK_TAILS]) (1..TAIL_DOTS).map { spot(fraction - it * TAIL_STEP) } else emptyList()
                 MapCar(r, spot(fraction), big, dim && !big, named(r), tail)
             }.sortedWith(compareBy({ it.big }, { -it.row.position }))
             fun MapCar.radius() = if (big) radius * 1.45f else radius

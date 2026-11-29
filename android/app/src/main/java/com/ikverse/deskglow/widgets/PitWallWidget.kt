@@ -45,6 +45,8 @@ internal class PitLook(
     val team: String,
     val rows: Int,
     val landscape: Boolean,
+    /** The time of day as the clock shows it. */
+    val clock: String,
     /** PitWall has turned to this screen from another since it came up, so the screen may make an entrance. */
     val entered: Boolean,
     val settings: Settings,
@@ -61,7 +63,42 @@ internal class PitLook(
 object PitWallWidget : WidgetType {
     val ACCENT = ColourKey("accent", 0xFFE10600.toInt())
     val HIGHLIGHT = FlagKey("highlight", true)
-    val ROWS = IntKey("rows", 10)
+
+    // The track.
+    /** "small", "medium" or "large": how much of the screen the map takes over a race weekend. */
+    val TRACK_SIZE = TextKey("trackSize", "medium")
+    /** Which cars are named on the map: "teams" (each team's leading car), "all", "top3", "leader" (my driver and the leader) or "none". */
+    val CAR_NAMES = TextKey("carNames", "teams")
+    val TAILS = FlagKey("tails", true)
+    val CORNERS = FlagKey("corners", false)
+    /** Under a safety car, a VSC or a red flag, the whole track in the flag's colour; off, only yellow sectors light up. */
+    val FLAG_TRACK = FlagKey("flagTrack", true)
+
+    // The order.
+    /** How many cars the order shows: "6", "10" or "14", split evenly into two columns. */
+    val CARS = TextKey("cars", "10")
+    /** In a race: "leader" for the gap to the leader, "ahead" for the gap to the car in front. */
+    val GAP = TextKey("gap", "leader")
+    /** "ring" (the compound), "laps" (and the laps on it) or "none". */
+    val TYRES = TextKey("tyres", "ring")
+    /** In a race, places gained since the grid beside each car. */
+    val GAINED = FlagKey("gained", false)
+
+    // The top line.
+    /** "off", "small" or "large". */
+    val CLOCK = TextKey("clock", "large")
+    val WEEKEND_BAR = FlagKey("weekendBar", true)
+    /** Between sessions the big figure is "countdown" (in 3 h 08 m) or "start" (20:00). */
+    val COUNTDOWN = TextKey("countdown", "countdown")
+
+    // Race control and the facts.
+    /** How many lines of race control: "1", "2" or "3". */
+    val RC_LINES = TextKey("rcLines", "2")
+    /** "all", "flagsPenalties" or "flags". */
+    val RC_FILTER = TextKey("rcFilter", "all")
+    /** Between sessions, two facts about the last session under its result. */
+    val FACTS = FlagKey("facts", true)
+
     /** How far everything is kept in from the edges, in canvas units, clear of a screen's rounded corners. */
     val PADDING = IntKey("padding", 16)
     /** The marshal sectors marked across the track. A sector under a yellow lights up either way. */
@@ -91,9 +128,20 @@ object PitWallWidget : WidgetType {
 
     override fun fields(settings: Settings) = buildList {
         add(ChoiceField("Preview in the editor", PREVIEW, listOf("auto" to "Automatic", "live" to "Live session", "weekend" to "Race weekend", "between" to "Between races", "offseason" to "Off-season")))
-        add(SliderField("Rows in the order", ROWS, 5..12))
         add(ToggleField("Highlight my driver and team", HIGHLIGHT))
-        add(ToggleField("Sector marks on the track", SECTOR_MARKS))
+        add(ChoiceField("Track size", TRACK_SIZE, listOf("small" to "Small", "medium" to "Medium", "large" to "Large")))
+        add(ChoiceField("Car names", CAR_NAMES, listOf("teams" to "Each team's leading car", "all" to "Everyone", "top3" to "Top 3", "leader" to "My driver and the leader", "none" to "None")))
+        add(ShowField("On the track", listOf(TAILS to "Car tails", CORNERS to "Corner numbers", SECTOR_MARKS to "Sector marks", FLAG_TRACK to "Whole track in flag colour")))
+        add(ChoiceField("Cars in the order", CARS, listOf("6" to "6", "10" to "10", "14" to "14")))
+        add(ChoiceField("Gap in a race", GAP, listOf("leader" to "To the leader", "ahead" to "To the car ahead")))
+        add(ChoiceField("Tyres", TYRES, listOf("ring" to "Compound", "laps" to "Compound and laps on it", "none" to "None")))
+        add(ToggleField("Places gained in a race", GAINED))
+        add(ChoiceField("Clock", CLOCK, listOf("large" to "Large", "small" to "Small", "off" to "Off")))
+        add(ToggleField("Weekend bar", WEEKEND_BAR))
+        add(ChoiceField("Between sessions show", COUNTDOWN, listOf("countdown" to "The countdown", "start" to "The start time")))
+        add(ChoiceField("Race control lines", RC_LINES, listOf("1" to "1", "2" to "2", "3" to "3")))
+        add(ChoiceField("Race control shows", RC_FILTER, listOf("all" to "Everything", "flagsPenalties" to "Flags and penalties", "flags" to "Flags only")))
+        add(ToggleField("Facts between sessions", FACTS))
         add(ShowField("Off-season", listOf(SHOW_REVIEW to "Season in review", SHOW_HONOUR to "Past champions", SHOW_CALENDAR to "Next calendar")))
         add(SliderField("Edge padding", PADDING, 0..40))
         add(Common.timeFormatField())
@@ -170,7 +218,7 @@ object PitWallWidget : WidgetType {
             val look = PitLook(
                 unit * sizes.main, settings[Common.COLOUR], settings[ACCENT], !editing, h24,
                 if (settings[HIGHLIGHT]) app.driver else "", if (settings[HIGHLIGHT]) app.team else "",
-                settings[ROWS].coerceIn(5, 12), landscape, switched[0], settings,
+                settings[CARS].toIntOrNull() ?: 10, landscape, timeText(minute.atZone(zone).toInstant(), h24), switched[0], settings,
             )
             // One screen fades into the next. The live session and its weekend are one screen: the cars leave, the map stays.
             AnimatedContent(kind, Modifier.fillMaxSize(), transitionSpec = { pitFade(look.animate, 500) }, label = "PitWall screen") { shownKind ->
@@ -180,7 +228,8 @@ object PitWallWidget : WidgetType {
                     when (val m = shown.mode) {
                         is PitWallMode.Live -> {
                             val ahead = (latest as? com.ikverse.deskglow.data.F1LiveState.Live)?.session?.takeIf { it.key == m.session.key }?.crossings
-                            PitWallLiveFace(look, m.session, true, now, trackFor(m.session, shown.data, live = true, sample), null, ahead ?: m.session.crossings)
+                            val race = shown.data?.let { raceOf(it.races, m.session) }
+                            PitWallWeekendFace(look, m.session, true, now, trackFor(m.session, shown.data, live = true, sample), race, null, ahead ?: m.session.crossings)
                         }
                         is PitWallMode.Weekend -> {
                             val result = m.result
@@ -189,8 +238,7 @@ object PitWallWidget : WidgetType {
                                 PitWallConnectingFace(look, m.race.name, sessionName(on.kind), shown.data?.track?.takeIf { it.isFor(m.race) })
                                 return@Box
                             }
-                            val next = m.next?.let { "${shortKind(it.kind)} in ${countdownText(now, it.start)}" }
-                            if (result != null) PitWallLiveFace(look, result, false, now, trackFor(result, shown.data, live = false, sample), next)
+                            if (result != null) PitWallWeekendFace(look, result, false, now, trackFor(result, shown.data, live = false, sample), m.race, m.next)
                             else if (shown.data != null) PitWallBetweenFace(look, m.race, shown.data, null, now, shown.data.track)
                         }
                         is PitWallMode.Between -> if (shown.data != null) PitWallBetweenFace(look, m.next, shown.data, m.last, now, shown.data.track)
@@ -203,14 +251,6 @@ object PitWallWidget : WidgetType {
                 }
             }
         }
-    }
-
-    private fun sessionName(kind: String) = when (kind) {
-        "FP1" -> "Practice 1"
-        "FP2" -> "Practice 2"
-        "FP3" -> "Practice 3"
-        "Sprint Quali" -> "Sprint Qualifying"
-        else -> kind
     }
 
     /** Which of PitWall's screens [scene] is drawn as; a change of this is what fades over. */

@@ -55,8 +55,20 @@ internal object PitWallSample {
 
     private val podium = F1Result(23, "Qatar GP", listOf(drivers[2], drivers[1], drivers[7]))
 
+    /** A sprint weekend whose sprint is the live-session widget's sample. */
+    private val sprintWeekend: F1Race = run {
+        val sprint = F1LiveSample.race.start!!
+        F1Race(
+            18, "Singapore GP", "Marina Bay, Singapore",
+            listOf(
+                F1Session("FP1", sprint.minus(Duration.ofHours(23))), F1Session("Sprint Quali", sprint.minus(Duration.ofHours(19))),
+                F1Session("Sprint", sprint), F1Session("Qualifying", sprint.plus(Duration.ofHours(4))), F1Session("Race", sprint.plus(Duration.ofHours(27))),
+            ),
+        )
+    }
+
     /** A sprint under the safety car: the live-session widget's own sample. */
-    val live = PitWallScene(PitWallMode.Live(F1LiveSample.race), null, null, F1LiveSample.AT)
+    val live = PitWallScene(PitWallMode.Live(F1LiveSample.race), data(listOf(sprintWeekend), null), null, F1LiveSample.AT)
 
     /** Qualifying is over and the race is tomorrow. */
     val weekend: PitWallScene = run {

@@ -132,4 +132,18 @@ class PitWallModeTest {
         // Before it starts, nothing is on.
         assertNull((mode("2026-10-09T02:27:00Z") as PitWallMode.Weekend).on)
     }
+
+    @Test
+    fun `the facts under a result depend on the session`() {
+        fun row(p: Int, code: String, best: String = "", laps: Int? = null, gap: String = "", grid: Int? = null, fastest: Boolean = false) =
+            com.ikverse.deskglow.data.LiveRow(p, "$p", code, null, gap, gap, bestLap = best, laps = laps, grid = grid, fastest = fastest)
+        val practice = session("2026-10-09T02:30:00Z", finished = true).copy(
+            rows = listOf(row(1, "NOR", "1:23.104", 20), row(2, "LEC", "1:23.300", 24)),
+        )
+        assertEquals(listOf("Fastest lap" to "NOR 1:23.104", "Most laps" to "LEC · 24"), factsOf(practice))
+        val quali = practice.copy(type = "Qualifying", rows = listOf(row(1, "VER", "1:29.874"), row(2, "RUS", "1:30.011", gap = "+0.137")))
+        assertEquals(listOf("Pole" to "VER 1:29.874", "First to second" to "+0.137"), factsOf(quali))
+        val race = practice.copy(type = "Race", rows = listOf(row(1, "NOR", "1:35.000", grid = 3, fastest = true), row(2, "HUL", grid = 9)))
+        assertEquals(listOf("Fastest lap" to "NOR 1:35.000", "Most places gained" to "HUL ▲7"), factsOf(race))
+    }
 }

@@ -186,15 +186,22 @@ internal fun PitWallBetweenFace(look: PitLook, race: F1Race, data: F1Data, last:
             Spacer(Modifier.width(pxToDp(u * 24f)))
             PitTable("Drivers", drivers, look, Modifier.weight(1f).fillMaxHeight())
             Spacer(Modifier.width(pxToDp(u * 24f)))
-            PitTable("Constructors", teams, look, Modifier.weight(1f).fillMaxHeight())
+            // The clock over the last column, top right.
+            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.End) {
+                Clock(look)
+                PitTable("Constructors", teams, look, Modifier.fillMaxWidth().weight(1f))
+            }
         }
     } else {
-        Column(Modifier.fillMaxSize()) {
-            NextRace(race, now, look, sessions = 3)
-            Spacer(Modifier.height(pxToDp(u * 10f)))
-            PitTable("Drivers", drivers, look, Modifier.fillMaxWidth().weight(1.5f))
-            PitTable("Constructors", teams, look, Modifier.fillMaxWidth().weight(1f))
-            if (last != null) LastRace(last, look)
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                NextRace(race, now, look, sessions = 3)
+                Spacer(Modifier.height(pxToDp(u * 10f)))
+                PitTable("Drivers", drivers, look, Modifier.fillMaxWidth().weight(1.5f))
+                PitTable("Constructors", teams, look, Modifier.fillMaxWidth().weight(1f))
+                if (last != null) LastRace(last, look)
+            }
+            Clock(look, Modifier.align(Alignment.TopEnd))
         }
     }
 }
@@ -316,23 +323,27 @@ internal fun PitWallOffSeasonFace(look: PitLook, season: Int, first: F1Race?, se
                 PitTable("Final standings", table, look, Modifier.fillMaxWidth().weight(1f))
             }
             Spacer(Modifier.width(pxToDp(u * 24f)))
-            Column(Modifier.weight(1f).fillMaxHeight()) {
+            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.End) {
+                Clock(look)
                 if (honour.isNotEmpty()) PitTable("Past champions", honour, look, Modifier.fillMaxWidth().weight(1f), leadWidth = 2.6f) else Spacer(Modifier.weight(1f))
                 Spacer(Modifier.height(gap))
                 Review(rounds, minute, look)
             }
         }
     } else {
-        Column(Modifier.fillMaxSize()) {
-            LightsOut(season, first, now, look)
-            Spacer(Modifier.height(gap))
-            Champions(season, drivers.firstOrNull(), constructors.firstOrNull(), look)
-            Spacer(Modifier.height(gap))
-            PitTable("Final standings", table, look, Modifier.fillMaxWidth().weight(1.2f))
-            if (honour.isNotEmpty()) PitTable("Past champions", honour, look, Modifier.fillMaxWidth().weight(1.2f), leadWidth = 2.6f)
-            if (calendar.isNotEmpty()) PitTable("${season + 1} calendar", calendar, look, Modifier.fillMaxWidth().weight(1f))
-            Spacer(Modifier.height(gap))
-            Review(rounds, minute, look)
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                LightsOut(season, first, now, look)
+                Spacer(Modifier.height(gap))
+                Champions(season, drivers.firstOrNull(), constructors.firstOrNull(), look)
+                Spacer(Modifier.height(gap))
+                PitTable("Final standings", table, look, Modifier.fillMaxWidth().weight(1.2f))
+                if (honour.isNotEmpty()) PitTable("Past champions", honour, look, Modifier.fillMaxWidth().weight(1.2f), leadWidth = 2.6f)
+                if (calendar.isNotEmpty()) PitTable("${season + 1} calendar", calendar, look, Modifier.fillMaxWidth().weight(1f))
+                Spacer(Modifier.height(gap))
+                Review(rounds, minute, look)
+            }
+            Clock(look, Modifier.align(Alignment.TopEnd))
         }
     }
 }
