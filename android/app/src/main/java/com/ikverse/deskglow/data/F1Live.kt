@@ -270,6 +270,9 @@ private const val TYPICAL_LAP_MS = 95_000L
 /** The mini-sector status the feed gives a car in the pit lane, which is not on the circuit's outline. */
 private const val PIT_LANE_SEGMENT = 2064
 
+/** How many mini-sectors on from where a car was it may be timed through next and always be believed. */
+private const val MAX_STEP_ON = 3
+
 sealed interface F1LiveState {
     /** No session seen yet, and nothing saved from before. */
     data object Waiting : F1LiveState
@@ -354,14 +357,8 @@ class LiveTiming {
                 if (run > 0 && timed[run - 1] != PIT_LANE_SEGMENT) spots[number] = TrackSpot(run, total, at)
                 continue
             }
-            var furthest = -1
-            for ((s, sector) in sectors) {
-                for ((g, segment) in indexed(sector.opt("Segments"))) {
-                    val status = segment.optInt("Status")
-                    if (status == 0 || status == PIT_LANE_SEGMENT || s >= counts.size || g >= counts[s]) continue
-                    furthest = max(furthest, counts.take(s).sum() + g)
-                }
-            }
+            val furthest = furthestTimed(sectors, counts)
+            if (furthest >= 0 && isLate(number, furthest + 1, total, whole, counts)) continue
             if (furthest >= 0) {
                 spots[number] = TrackSpot(furthest + 1, total, at)
                 val was = crossings[number].orEmpty()
@@ -370,6 +367,33 @@ class LiveTiming {
                 }
             }
         }
+    }
+
+    /** The furthest mini-sector (0-based, along the whole lap) timed on the track in [sectors]: not the pit lane. -1 for none. */
+    private fun furthestTimed(sectors: List<Pair<Int, JSONObject>>, counts: List<Int>): Int {
+        var furthest = -1
+        for ((s, sector) in sectors) {
+            for ((g, segment) in indexed(sector.opt("Segments"))) {
+                val status = segment.optInt("Status")
+                if (status == 0 || status == PIT_LANE_SEGMENT || s >= counts.size || g >= counts[s]) continue
+                furthest = max(furthest, counts.take(s).sum() + g)
+            }
+        }
+        return furthest
+    }
+
+    /**
+     * Whether the car [number] being timed through [passed] is the feed catching up on a mini-sector the car has
+     * already gone past: the feed sometimes sends one late, and taken as the car's place it would send the car
+     * most of a lap round in a second or two. It is late when this lap already has a mini-sector further on timed.
+     * A step of a few mini-sectors on from where the car was is always taken, so a car can never be held up for
+     * good should a lap's mini-sectors ever not be cleared at the line.
+     */
+    private fun isLate(number: String, passed: Int, total: Int, whole: JSONObject, counts: List<Int>): Boolean {
+        val lap = furthestTimed(indexed(whole.optJSONObject(number)?.opt("Sectors")), counts) + 1
+        if (lap <= passed) return false
+        val was = spots[number]?.takeIf { it.of == total } ?: return true
+        return Math.floorMod(passed - was.passed, total) !in 1..MAX_STEP_ON
     }
 
     private fun statusAt(sectors: List<Pair<Int, JSONObject>>, counts: List<Int>, flat: Int): Int {

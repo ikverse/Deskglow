@@ -69,6 +69,8 @@ object PitWallWidget : WidgetType {
     val TRACK_SIZE = TextKey("trackSize", "medium")
     /** Which cars are named on the map: "teams" (each team's leading car), "all", "top3", "leader" (my driver and the leader) or "none". */
     val CAR_NAMES = TextKey("carNames", "teams")
+    /** "small", "medium" or "large": the cars on the map, as the live-session widget sizes them. */
+    val CAR_SIZE = TextKey("carSize", "small")
     val TAILS = FlagKey("tails", true)
     val CORNERS = FlagKey("corners", false)
     /** Under a safety car, a VSC or a red flag, the whole track in the flag's colour; off, only yellow sectors light up. */
@@ -131,6 +133,7 @@ object PitWallWidget : WidgetType {
         add(ToggleField("Highlight my driver and team", HIGHLIGHT))
         add(ChoiceField("Track size", TRACK_SIZE, listOf("small" to "Small", "medium" to "Medium", "large" to "Large")))
         add(ChoiceField("Car names", CAR_NAMES, listOf("teams" to "Each team's leading car", "all" to "Everyone", "top3" to "Top 3", "leader" to "My driver and the leader", "none" to "None")))
+        add(ChoiceField("Car size", CAR_SIZE, listOf("small" to "Small", "medium" to "Medium", "large" to "Large")))
         add(ShowField("On the track", listOf(TAILS to "Car tails", CORNERS to "Corner numbers", SECTOR_MARKS to "Sector marks", FLAG_TRACK to "Whole track in flag colour")))
         add(ChoiceField("Cars in the order", CARS, listOf("6" to "6", "10" to "10", "14" to "14")))
         add(ChoiceField("Gap in a race", GAP, listOf("leader" to "To the leader", "ahead" to "To the car ahead")))

@@ -298,6 +298,7 @@ private fun mapSettings(look: PitLook): Settings = Settings()
     .with(F1LiveWidget.START_LINE, true)
     .with(F1LiveWidget.CORNERS, look.settings[PitWallWidget.CORNERS])
     .with(F1LiveWidget.TRACK_TAILS, look.settings[PitWallWidget.TAILS])
+    .with(F1LiveWidget.CAR_SIZE, look.settings[PitWallWidget.CAR_SIZE])
     // The flag's colour is drawn under the map's line by FlagTrack, which runs it round the circuit as it comes out.
     .with(F1LiveWidget.TRACK_FLAG, false)
     .with(F1LiveWidget.NAMES, "code")

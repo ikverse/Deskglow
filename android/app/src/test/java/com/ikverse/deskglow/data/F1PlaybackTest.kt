@@ -112,6 +112,67 @@ class F1PlaybackTest {
         assertEquals(listOf(Crossing(1, 4, at(1_000)), Crossing(2, 4, at(4_000)), Crossing(3, 4, at(9_000))), timing.session()!!.crossings["4"])
     }
 
+    /** A race timing car 4 through three sectors of three mini-sectors each, nine to the lap, none timed yet. */
+    private fun nineToTheLap(): LiveTiming {
+        fun json(text: String) = JSONObject(text)
+        val timing = LiveTiming()
+        timing.apply(LiveMessage("SessionInfo", json("""{"Type":"Race","Name":"Race","Meeting":{"Name":"Qatar Grand Prix"},"StartDate":"2026-11-29T19:00:00","GmtOffset":"03:00:00"}"""), true), t0)
+        timing.apply(LiveMessage("SessionStatus", json("""{"Status":"Started"}"""), true), t0)
+        val sector = """{"Segments":[{"Status":0},{"Status":0},{"Status":0}]}"""
+        timing.apply(LiveMessage("TimingData", json("""{"Lines":{"4":{"Position":"1","Line":1,"Sectors":[$sector,$sector,$sector]}}}"""), true), t0)
+        return timing
+    }
+
+    /** Car 4's mini-sectors as a change: each of [statuses] by (sector, index). */
+    private fun LiveTiming.timed(ms: Long, vararg statuses: Pair<Pair<Int, Int>, Int>) {
+        val sectors = JSONObject()
+        statuses.forEach { (where, status) ->
+            val segments = sectors.optJSONObject("${where.first}")?.getJSONObject("Segments") ?: JSONObject().also { sectors.put("${where.first}", JSONObject().put("Segments", it)) }
+            segments.put("${where.second}", JSONObject().put("Status", status))
+        }
+        apply(LiveMessage("TimingData", JSONObject().put("Lines", JSONObject().put("4", JSONObject().put("Sectors", sectors))), false), at(ms))
+    }
+
+    /** The whole lap cleared at the line, as the feed does, with [set] given their statuses in the same message. */
+    private fun LiveTiming.cleared(ms: Long, vararg set: Pair<Pair<Int, Int>, Int>) {
+        val all = (0..2).flatMap { s -> (0..2).map { g -> (s to g) } }.associateWith { 0 } + set.toMap()
+        timed(ms, *all.toList().toTypedArray())
+    }
+
+    @Test
+    fun `a mini-sector the feed sends late, after the car has gone on past it, does not send the car round the lap`() {
+        val timing = nineToTheLap()
+        val order = (0..2).flatMap { s -> (0..2).map { g -> s to g } }
+        order.take(7).forEachIndexed { k, where -> timing.timed(1_000L * (k + 1), where to 2048) }
+        // The second mini-sector again, late, half a second after the car was timed through the seventh: not believed.
+        timing.timed(7_500, (0 to 1) to 2049)
+        timing.timed(8_000, (2 to 1) to 2048)
+        timing.timed(9_000, (2 to 2) to 2048)
+        // Over the line the lap is cleared, and the new lap's first mini-sector comes with it.
+        timing.cleared(10_000, (0 to 0) to 2048)
+        timing.timed(11_000, (0 to 1) to 2048)
+        // Into the pits: the pit lane is not on the outline. Out again, the car is timed five mini-sectors on, and believed.
+        timing.timed(12_000, (0 to 2) to 2064)
+        timing.cleared(40_000, (0 to 0) to 2064, (0 to 1) to 2064, (0 to 2) to 2064, (1 to 0) to 2064, (1 to 1) to 2064, (1 to 2) to 2064)
+        timing.timed(45_000, (2 to 0) to 2048)
+        val passed = timing.session()!!.crossings["4"]!!.map { it.passed to it.at }
+        assertEquals(
+            (1..7).map { it to at(it * 1_000L) } + listOf(8 to at(8_000), 9 to at(9_000), 1 to at(10_000), 2 to at(11_000), 7 to at(45_000)),
+            passed,
+        )
+    }
+
+    @Test
+    fun `a lap the feed never clears at the line still lets the car go on round`() {
+        val timing = nineToTheLap()
+        val order = (0..2).flatMap { s -> (0..2).map { g -> s to g } }
+        order.forEachIndexed { k, where -> timing.timed(1_000L * (k + 1), where to 2048) }
+        // No clearing: the last lap's mini-sectors are all still timed, but one or two on from the line is believed.
+        timing.timed(10_000, (0 to 0) to 2049)
+        timing.timed(11_000, (0 to 1) to 2049)
+        assertEquals(listOf(9, 1, 2), timing.session()!!.crossings["4"]!!.takeLast(3).map { it.passed })
+    }
+
     @Test
     fun `sector yellows are lit and cleared one by one, and the flag names the car race control wrote about`() {
         fun message(utc: String, text: String, flag: String? = null, scope: String? = null, sector: Int? = null) =
