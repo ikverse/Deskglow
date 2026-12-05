@@ -36,6 +36,8 @@ interface Feeds {
      * is the whole timing too, so a live widget opened later has it from before, to hold back to the TV.
      */
     val f1Pulse: StateFlow<F1LiveState>
+    /** Why live timing is not coming through while it is tried again (no DNS, unreachable); null when it is, or nothing is known. */
+    val f1LiveTrouble: StateFlow<LiveTrouble?>
     /** What [f1Live] has said lately, with when, for widgets held back to match the TV. */
     val f1History: LiveHistory
     /** A finished F1 season looked back on, for PitWall between seasons; null until there is one. Fetches nothing while a season is under way. */

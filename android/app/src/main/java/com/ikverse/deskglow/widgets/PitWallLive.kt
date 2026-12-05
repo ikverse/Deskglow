@@ -40,6 +40,7 @@ import com.ikverse.deskglow.data.F1Race
 import com.ikverse.deskglow.data.F1Session
 import com.ikverse.deskglow.data.F1Track
 import com.ikverse.deskglow.data.LivePhase
+import com.ikverse.deskglow.data.LiveTrouble
 import com.ikverse.deskglow.data.LiveRow
 import com.ikverse.deskglow.data.LiveSession
 import com.ikverse.deskglow.data.countdownText
@@ -145,17 +146,24 @@ internal fun PitWallWeekendFace(
  * circuit, and that it is connecting, rather than the session before's result as if nothing were on.
  */
 @Composable
-internal fun PitWallConnectingFace(look: PitLook, meeting: String, session: String, track: F1Track?) {
+internal fun PitWallConnectingFace(look: PitLook, meeting: String, session: String, track: F1Track?, trouble: LiveTrouble? = null) {
     val u = look.u
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { WeekendTitle(meeting, session, look, u * 18f) }
             Clock(look)
         }
+        // A connection that keeps failing says why, so it does not look like a screen stuck connecting.
+        val (headline, hint) = when (trouble) {
+            null -> "Connecting to live timing…" to null
+            LiveTrouble.NoDns -> "No network — can't look up live timing" to "Check DNS / VPN · retrying"
+            LiveTrouble.Unreachable -> "Can't reach live timing" to "retrying"
+        }
         Text(
-            "Connecting to live timing…", color = look.colour, fontSize = pxToSp(u * 22f), fontWeight = FontWeight.SemiBold, maxLines = 1,
+            headline, color = look.colour, fontSize = pxToSp(u * 22f), fontWeight = FontWeight.SemiBold, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.height(pxToDp(u * 36f)).wrapContentHeight(),
         )
+        if (hint != null) Text(hint, color = Muted, fontSize = pxToSp(u * 14f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (track != null) {
             Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = pxToDp(u * 12f))) {
                 DrawnOutline(track, look.colour.copy(alpha = 0.28f), false, Modifier.fillMaxSize(), strokeShare = 0.03f)

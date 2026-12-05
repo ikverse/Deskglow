@@ -13,6 +13,7 @@ import com.ikverse.deskglow.data.F1State
 import com.ikverse.deskglow.data.Feeds
 import com.ikverse.deskglow.data.Http
 import com.ikverse.deskglow.data.LiveHistory
+import com.ikverse.deskglow.data.LiveTrouble
 import com.ikverse.deskglow.data.LocationFinder
 import com.ikverse.deskglow.data.MediaState
 import com.ikverse.deskglow.data.NotificationState
@@ -222,6 +223,7 @@ private class LiveFeeds(
     private val live = f1LiveRepository.updates(f1).onEach { f1History.record(it, System.currentTimeMillis()) }.shared<F1LiveState>(F1LiveState.Waiting)
     override val f1Pulse: StateFlow<F1LiveState> = live
     override val f1Live: StateFlow<F1LiveState> = live
+    override val f1LiveTrouble: StateFlow<LiveTrouble?> = f1LiveRepository.trouble
     override val f1Seasons = f1SeasonsRepository.updates(f1).shared<F1Seasons?>(null)
 
     private val prayers = HashMap<Pair<Int, Int>, StateFlow<PrayerState>>()

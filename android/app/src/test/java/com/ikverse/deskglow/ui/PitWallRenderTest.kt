@@ -249,6 +249,17 @@ class PitWallRenderTest {
     }
 
     @Test
+    fun `a session on whose feed cannot be looked up says there is no network, not that it is connecting`() {
+        at(Instant.parse("2026-10-09T02:40:00Z"))
+        feeds.f1.value = F1State.Ready(F1Samples.data)
+        feeds.f1LiveTrouble.value = com.ikverse.deskglow.data.LiveTrouble.NoDns
+        show(Orientation.Portrait, settings(), editing = false)
+        assertTrue(shows("No network"))
+        assertTrue(shows("Check DNS / VPN"))
+        assertFalse(shows("Connecting to live timing"))
+    }
+
+    @Test
     @Config(qualifiers = "w848dp-h412dp-land-xxhdpi")
     fun `the sector marks can be switched off, and a yellow still lights its sector`() {
         compose.mainClock.autoAdvance = false

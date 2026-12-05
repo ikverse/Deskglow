@@ -172,6 +172,7 @@ object PitWallWidget : WidgetType {
         val held = remember(feeds.f1Live, delayMs) { feeds.f1Live.heldBack(delayMs, feeds.f1History) }
         val liveState by held.collectAsStateWithLifecycle(feeds.f1Live.value)
         val latest by feeds.f1Live.collectAsStateWithLifecycle()
+        val trouble by feeds.f1LiveTrouble.collectAsStateWithLifecycle()
         val lag = Duration.ofMillis(delayMs)
         val calendar by feeds.f1.collectAsStateWithLifecycle()
         val seasons by feeds.f1Seasons.collectAsStateWithLifecycle()
@@ -238,7 +239,7 @@ object PitWallWidget : WidgetType {
                             val result = m.result
                             val on = m.on
                             if (on != null) {
-                                PitWallConnectingFace(look, m.race.name, sessionName(on.kind), shown.data?.track?.takeIf { it.isFor(m.race) })
+                                PitWallConnectingFace(look, m.race.name, sessionName(on.kind), shown.data?.track?.takeIf { it.isFor(m.race) }, trouble)
                                 return@Box
                             }
                             if (result != null) PitWallWeekendFace(look, result, false, now, trackFor(result, shown.data, live = false, sample), m.race, m.next)

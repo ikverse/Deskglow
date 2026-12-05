@@ -281,6 +281,14 @@ sealed interface F1LiveState {
     data class Result(val session: LiveSession) : F1LiveState
 }
 
+/** Why live timing is not coming through, while it is being tried again. */
+enum class LiveTrouble {
+    /** The feed's address could not be looked up: the phone has no working DNS (a VPN's, say). */
+    NoDns,
+    /** Any other network failure: refused, timed out, dropped. */
+    Unreachable,
+}
+
 /**
  * The feed's topics as they stand: the snapshot replaces a topic whole, and each change is merged
  * into it. Changes to a list arrive as an object keyed by index ({"1": {...}}). What no widget reads
@@ -884,6 +892,11 @@ class F1LiveRepository(
 
     private val seen = Seen()
 
+    private val troubleNow = MutableStateFlow<LiveTrouble?>(null)
+
+    /** Why the last try to reach live timing failed; null once the feed says anything. */
+    val trouble: StateFlow<LiveTrouble?> = troubleNow
+
     /**
      * The outline of the circuit of the session being followed, from MultiViewer by the feed's own
      * number for it, so it is had even while OpenF1 is closed during a session. Kept for as long as
@@ -962,7 +975,10 @@ class F1LiveRepository(
                 val heard = seen.at
                 val outcome = runCatching { follow(races, window, detail, seen) }
                 outcome.exceptionOrNull()?.let { if (it is CancellationException) throw it }
-                outcome.exceptionOrNull()?.let { liveLog("connection lost: $it; trying again in ${retry / 1000} s") }
+                outcome.exceptionOrNull()?.let {
+                    liveLog("connection lost: $it; trying again in ${retry / 1000} s")
+                    troubleNow.value = if (it is java.net.UnknownHostException) LiveTrouble.NoDns else LiveTrouble.Unreachable
+                }
                 if (outcome.isFailure) {
                     // Dropped: say so over what was last seen, and try again.
                     seen.shown?.let { send(F1LiveState.Live(it.copy(signalAt = seen.at, signalLost = true))) }
@@ -1086,6 +1102,7 @@ class F1LiveRepository(
                 if (detail.value != full) return Followed.Reconnect
                 val messages = connection.pollCancellable(poller)
                 seen.at = Instant.ofEpochMilli(clock())
+                troubleNow.value = null
                 var news = false
                 for (message in messages) if (timing.apply(message, seen.at ?: Instant.ofEpochMilli(clock()))) news = true
                 if (!news) continue
